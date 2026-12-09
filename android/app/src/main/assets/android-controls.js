@@ -5,13 +5,13 @@
     style.textContent = `
         #mobileControls{position:fixed;inset:0;z-index:99999;display:none;pointer-events:none;font:700 11px Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
         #mobileLook{position:absolute;left:42%;right:0;top:9%;bottom:8%;pointer-events:auto;touch-action:none}
-        #mobileJoy{position:absolute;left:18px;bottom:18px;width:132px;height:132px;border:2px solid #ffffff88;border-radius:50%;background:#10131aaa;pointer-events:auto;touch-action:none}
-        #mobileKnob{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:#ed2939dd;border:2px solid #fff;box-shadow:0 3px 12px #0009}
-        #mobileActions{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,58px);gap:7px;pointer-events:auto}
-        .mobileButton{height:48px;border:1px solid #ffffff88;border-radius:12px;background:#151820dd;color:#fff;font:800 10px Arial,sans-serif;touch-action:none}
+        #mobileJoy{position:absolute;left:14px;bottom:14px;width:156px;height:156px;border:2px solid #ffffff88;border-radius:50%;background:#10131aaa;pointer-events:auto;touch-action:none}
+        #mobileKnob{position:absolute;left:43px;top:43px;width:66px;height:66px;border-radius:50%;background:#ed2939dd;border:2px solid #fff;box-shadow:0 3px 12px #0009}
+        #mobileActions{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,68px);gap:8px;pointer-events:auto}
+        .mobileButton{height:58px;min-width:68px;border:1px solid #ffffff88;border-radius:12px;background:#151820dd;color:#fff;font:800 10px Arial,sans-serif;touch-action:none}
         .mobileButton:active{background:#ed2939}
-        .mobileButton.fire{height:58px;background:#ed2939ee}
-        #mobilePause{position:absolute;right:12px;top:12px;width:70px;height:42px;pointer-events:auto}
+        .mobileButton.fire{height:66px;background:#ed2939ee}
+        #mobilePause{position:absolute;right:12px;top:12px;width:82px;height:48px;pointer-events:auto}
     `;
     document.head.appendChild(style);
 
@@ -61,12 +61,19 @@
         window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true }));
     }
 
-    function mouseDown(button) {
-        window.dispatchEvent(new MouseEvent('mousedown', { button, buttons: button === 2 ? 2 : 1, bubbles: true, cancelable: true }));
+    const pressedMouse = new Set();
+    function mouseMask() {
+        let mask = 0;
+        pressedMouse.forEach(button => { mask |= button === 2 ? 2 : 1; });
+        return mask;
     }
-
+    function mouseDown(button) {
+        pressedMouse.add(button);
+        document.dispatchEvent(new MouseEvent('mousedown', { button, buttons: mouseMask(), bubbles: true, cancelable: true, view: window }));
+    }
     function mouseUp(button) {
-        window.dispatchEvent(new MouseEvent('mouseup', { button, buttons: 0, bubbles: true, cancelable: true }));
+        pressedMouse.delete(button);
+        document.dispatchEvent(new MouseEvent('mouseup', { button, buttons: mouseMask(), bubbles: true, cancelable: true, view: window }));
     }
 
     const originalExit = document.exitPointerLock
@@ -151,10 +158,10 @@
         }
         knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
         const next = new Set();
-        if (dy < -max * 0.22) next.add('KeyW');
-        if (dy > max * 0.22) next.add('KeyS');
-        if (dx < -max * 0.22) next.add('KeyA');
-        if (dx > max * 0.22) next.add('KeyD');
+        if (dy < -max * 0.14) next.add('KeyW');
+        if (dy > max * 0.14) next.add('KeyS');
+        if (dx < -max * 0.14) next.add('KeyA');
+        if (dx > max * 0.14) next.add('KeyD');
         joyKeys.forEach(key => { if (!next.has(key)) keyUp(key); });
         next.forEach(key => { if (!joyKeys.has(key)) keyDown(key); });
         joyKeys.clear();
@@ -188,6 +195,7 @@
             event.stopPropagation();
             if (active) return;
             active = true;
+            if (event.pointerId !== undefined) button.setPointerCapture(event.pointerId);
             if (button.hasAttribute('data-key')) keyDown(button.dataset.key);
             else mouseDown(Number(button.dataset.mouse));
         };
@@ -204,5 +212,17 @@
         button.addEventListener('lostpointercapture', end);
     });
 
+    window.addEventListener('blur', function () {
+        pressedKeys.forEach(keyUp);
+        Array.from(pressedMouse).forEach(mouseUp);
+        clearJoy();
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+            pressedKeys.forEach(keyUp);
+            Array.from(pressedMouse).forEach(mouseUp);
+            clearJoy();
+        }
+    });
     setInterval(sync, 120);
 })();
